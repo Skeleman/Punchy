@@ -5122,3 +5122,11 @@ were large in town (S vs M mean 11-20) but the shots show the same surfaces unde
 townsfolk moved: the stop's clock, not the shader. 0 exceptions, 0 NaN. Branch kept on origin, not merged.
 Remaining GPU leads (q206): the depth-normal prepass (~6.6 ms real in the forest: terrain 10.0, flora 7.6 replay) and
 the near terrain chunks' per-pixel work.
+
+## q209 and v0.19.0 (released)
+Zach's go 11-28 ("Let's do the next release"). Version bump #735 (085aa8b). q209 gate, 085aa8b vs v0.18.0 5cfcda6, High,
+3 rounds: townwalk GPU 21.67 vs 22.90 (-1.23 PASS), glide 26.10 vs 26.85 (-0.75 PASS); 0 exceptions, 0 NaN in every
+game. Both arms had 30-100 s stalls (O 3 games, N 2): the laptop's state, as in q196/q197. Release build (plain
+BuildPipeline, product Punchy, version 0.19.0) and solo smoke at 3 caps clean; no island file shipped (needs an editor
+play). pack.py: 235 files, 56 MB, check line clean. No MP join run: nothing since v0.18.0 touches netcode.
+**v0.19.0 published** (Latest): https://github.com/Skeleman/Punchy/releases/tag/v0.19.0
