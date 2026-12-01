@@ -1023,7 +1023,7 @@ Shader "Punchy/Water"
                 // whatever the screen-space march finds.
                 // Cave water is under rock even near a mouth, where the camera isn't counted as underground yet.
                 half underRock = max(_PunchyUnderground, _UnderRock);
-                half3 reflection = PunchySkyColor(r, false, true) * lerp(1, 0.04, underRock);
+                half3 reflection = lerp(_PunchySkyHorizon.rgb, PunchyTwilightZenith(), saturate(r.y)) * lerp(1, 0.04, underRock);   // BENCH ONLY: the cheapest sky, the ceiling for a cube map
                 fresnel *= 1 - 0.5 * murk * (1 - viscous);
                 fresnel *= 1 - 0.6 * caveRun;
                 // (A fall's face, seen side on, would mirror the whole bright sky through its flat-water normal.)
