@@ -5147,3 +5147,14 @@ K vs M mean 8.6, X vs M 5.3). So the per-pixel sky (PunchySkyColor: gradient, su
 halo) costs about as much as the march. It depends only on direction, the camera position (cloud and cirrus hits) and
 globals, so a small cube map drawn from the camera keeps the look: b/perf-skycube 48aa5cd (SkyReflectionCube, one
 128 face a frame, sampled in a real branch, -oldskyreflect for A/B). q212 benches it.
+
+## q212/q213: the water's sky from a cube map, merged (#736, 0528050)
+b/perf-skycube 48aa5cd: SkyReflectionCube draws PunchySkyColor(dir, false, true) into a 128 half-float cube, one face a
+frame from the main camera; Water.shader samples it in a [branch] once ready; -oldskyreflect for A/B.
+- The laptop was in its stalling state: every river game in both jobs had a ~60 s present-wait stall, so the tables
+  left the river out. Paired same-build rounds (C cube vs O -oldskyreflect): q212 58.7/63.6, 57.0/65.5, 58.9/62.5,
+  56.9/58.3; q213 50.3/57.9, 60.3/65.1, 62.3/67.2. Lower in 7 of 7, about -5 ms (q211's ceiling: -5.5).
+- Lake -1.05 vs main (two clean rounds each); town -0.03 (no visible cost for the cube).
+- Shots: river C vs M 9.6 against O vs M 10.4; town C vs M 12.5 is C's last game's 62 s stall moving the clock
+  (images match). 0 exceptions, 0 NaN.
+- The stall now hits every river game at 7-23 s into the stop: a reliable trigger, if the stall is worth another look.
