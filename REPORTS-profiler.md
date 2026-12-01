@@ -5138,3 +5138,12 @@ Frames of 0.35-0.55 s: F 7 (glide 3 + 4), N 2. So the blit model doesn't remove 
 latency waitable isn't what misses its signal. F also costs: median frame +1.1 / +1.6 ms, measured GPU +9.5 / +11.8 ms
 (the blit's copy counted in). Not a fix; bench/noflip stays unmerged. The long stall stays a laptop present-path issue
 (q161-q165): the check that matters is still whether Zach's PC ever freezes for about a minute.
+
+## q211: the water's reflections by part: the sky ~5.5 ms, the march ~6.9 ms at the river
+Main 085aa8b, High, 4 rounds. K = bench/watersky fa9db39 (the water's sky reflection a plain horizon-to-zenith gradient,
+the most a sky cube map could save), X = main with -waterssr 0 (no screen-space march). GPU vs M:
+river 51.62: K -5.48, X -6.92 (every round lower); lake 32.05: K -1.55, X -1.57. Both change the look (river shots
+K vs M mean 8.6, X vs M 5.3). So the per-pixel sky (PunchySkyColor: gradient, sun glow, cirrus fbm, one-sample clouds,
+halo) costs about as much as the march. It depends only on direction, the camera position (cloud and cirrus hits) and
+globals, so a small cube map drawn from the camera keeps the look: b/perf-skycube 48aa5cd (SkyReflectionCube, one
+128 face a frame, sampled in a real branch, -oldskyreflect for A/B). q212 benches it.
