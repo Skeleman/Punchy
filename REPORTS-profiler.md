@@ -5130,3 +5130,11 @@ game. Both arms had 30-100 s stalls (O 3 games, N 2): the laptop's state, as in 
 BuildPipeline, product Punchy, version 0.19.0) and solo smoke at 3 caps clean; no island file shipped (needs an editor
 play). pack.py: 235 files, 56 MB, check line clean. No MP join run: nothing since v0.18.0 touches netcode.
 **v0.19.0 published** (Latest): https://github.com/Skeleman/Punchy/releases/tag/v0.19.0
+
+## q210: the flip-model swapchain isn't the present-wait stalls' cause
+F = bench/noflip 6c1b666 (085aa8b with useFlipModelSwapchain 0: blit model, no frame-latency waitable) vs N = main
+085aa8b, High, townwalk and glide, 4 rounds each. No long (5 s+) stalls in either arm: the laptop was in its clean state.
+Frames of 0.35-0.55 s: F 7 (glide 3 + 4), N 2. So the blit model doesn't remove the half-second waits, and the frame-
+latency waitable isn't what misses its signal. F also costs: median frame +1.1 / +1.6 ms, measured GPU +9.5 / +11.8 ms
+(the blit's copy counted in). Not a fix; bench/noflip stays unmerged. The long stall stays a laptop present-path issue
+(q161-q165): the check that matters is still whether Zach's PC ever freezes for about a minute.
