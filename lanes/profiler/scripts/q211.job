@@ -1,0 +1,19 @@
+# q211: what the water's reflections cost at the river, by part. K = bench/watersky fa9db39 (085aa8b with the water's
+# sky reflection a plain two-colour gradient: the most a sky cube map could save; look changes), X = main 085aa8b with
+# -waterssr 0 (no screen-space march; look changes), M = main 085aa8b. River and lake, High, uncapped, 4 rounds.
+# after(): last shots K vs M and X vs M.
+Q=q211; TITLE="Water reflection parts: sky vs march"
+BUILDS="fa9db39 085aa8b"
+VIEWS="river lake"
+view() { echo "-hitchms 200 -benchstops $1"; }
+ARMS="K X M"
+arm() { case $1 in K) echo "Profile-fa9db39";; X) echo "Profile-085aa8b -waterssr 0";; M) echo "Profile-085aa8b";; esac; }
+ROUNDS=4; GFX="High"; REF=M; BAR=1; RUNTIMEOUT=900
+after() {
+  [ -n "${DRY:-}" ] && return
+  local v
+  for v in $VIEWS; do
+    python "$S/shotdiff.py" "$R/$Q-shots/$v-K/$v.png" "$R/$Q-shots/$v-M/$v.png" "$v K vs M" 2>/dev/null
+    python "$S/shotdiff.py" "$R/$Q-shots/$v-X/$v.png" "$R/$Q-shots/$v-M/$v.png" "$v X vs M" 2>/dev/null
+  done
+}
