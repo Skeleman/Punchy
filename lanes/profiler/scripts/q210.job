@@ -1,0 +1,20 @@
+# q210: the laptop's present-wait stalls (Job 41: main thread in WaitOnSwapChain, GPU idle, ~60 s, also the 0.35-0.55 s
+# frames) against the D3D11 flip-model swapchain. F = bench/noflip 6c1b666 (085aa8b with useFlipModelSwapchain 0: blit
+# model, no frame-latency waitable), N = main 085aa8b. Never tried before (q161/q162 tried cap, vsync, maxqueued, workers,
+# graphics jobs, fullscreen, D3D12). q209 stalled in 5 of 12 games two days ago. High, uncapped, townwalk and glide,
+# 4 rounds alternating. after(): per game, frames of 0.35-0.55 s and of 5 s+, 1% low; GPU in the tables.
+Q=q210; TITLE="Flip-model swapchain off vs on: present-wait stalls"
+BUILDS="6c1b666 085aa8b"
+VIEWS="townwalk glide"
+view() { echo "-hitchms 200 -benchwait 100 -benchstops $1"; }
+ARMS="F N"
+arm() { case $1 in F) echo "Profile-6c1b666";; N) echo "Profile-085aa8b";; esac; }
+ROUNDS=4; GFX="High"; REF=N; BAR=1; RUNTIMEOUT=900
+after() {
+  [ -n "${DRY:-}" ] && return
+  local f
+  for f in "$R"/q-$Q-*-cs100-*.log*; do
+    echo "$(basename $f): band $(grep -ao 'BenchRoute: hitch [0-9]* ms' $f | awk '$3>=350&&$3<=550' | wc -l) long $(grep -ao 'BenchRoute: hitch [0-9]* ms' $f | awk '$3>=5000' | wc -l) $(grep -a '^BenchRoute: [a-z]*: avg' $f | grep -o '1% low [0-9.]* fps' | head -1) exc $(grep -ac 'Exception' $f) api $(grep -ao 'Direct3D 1[12][^]]*' $f | head -1)"
+  done
+  grep -ah "flip\|FlipModel\|swap chain" "$R"/q-$Q-*-F-cs100-1.log 2>/dev/null | sort -u | head -5 | cut -c1-200
+}
