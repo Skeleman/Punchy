@@ -1,0 +1,10 @@
+# q213: q212's river rounds all had a ~60 s present-wait stall (the laptop's state), so the table left them out; their
+# paired GPU read C 57.9 vs O 62.5 ms. River again, C = 48aa5cd (sky cube) vs O = 48aa5cd -oldskyreflect, High,
+# 4 rounds alternating, no build.
+Q=q213; TITLE="Sky cube at the river, again"
+BUILDS="48aa5cd"
+VIEWS="river"
+view() { echo "-hitchms 200 -benchstops $1"; }
+ARMS="C O"
+arm() { case $1 in C) echo "Profile-48aa5cd";; O) echo "Profile-48aa5cd -oldskyreflect";; esac; }
+ROUNDS=4; GFX="High"; REF=O; BAR=1; RUNTIMEOUT=900
