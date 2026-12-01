@@ -1,0 +1,20 @@
+# q212: the water's sky reflection from a cube map (b/perf-skycube 48aa5cd: SkyReflectionCube, one 128 face a frame;
+# the water samples it in a real branch). C = 48aa5cd, O = 48aa5cd -oldskyreflect (per-pixel sky, same build), M = main
+# 085aa8b. River, lake (the water stops) and town (the cube's own cost where little water shows), High, 4 rounds.
+# after(): last shots C vs M and O vs M (O vs M is the noise floor), exceptions and NaN in C's logs.
+Q=q212; TITLE="Water sky reflection from a cube map"
+BUILDS="48aa5cd 085aa8b"
+VIEWS="river lake town"
+view() { echo "-hitchms 200 -benchstops $1"; }
+ARMS="C O M"
+arm() { case $1 in C) echo "Profile-48aa5cd";; O) echo "Profile-48aa5cd -oldskyreflect";; M) echo "Profile-085aa8b";; esac; }
+ROUNDS=4; GFX="High"; REF=M; BAR=1; RUNTIMEOUT=900
+after() {
+  [ -n "${DRY:-}" ] && return
+  local v f
+  for v in $VIEWS; do
+    python "$S/shotdiff.py" "$R/$Q-shots/$v-C/$v.png" "$R/$Q-shots/$v-M/$v.png" "$v C vs M" 2>/dev/null
+    python "$S/shotdiff.py" "$R/$Q-shots/$v-O/$v.png" "$R/$Q-shots/$v-M/$v.png" "$v O vs M" 2>/dev/null
+  done
+  for f in "$R"/q-$Q-*-C-cs100-*.log; do echo "$(basename $f .log): exc $(grep -ac 'Exception' $f) nan $(grep -aic '\bnan\b' $f)"; done
+}
