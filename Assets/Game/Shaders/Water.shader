@@ -231,6 +231,11 @@ Shader "Punchy/Water"
             float _PunchyWaterDetail;
             // 1 to skip the screen-space reflection march (CaveSystem, from -waterssr 0, for profiling only).
             float _PunchyWaterNoSsr;
+            // The sky as the water reflects it, one cube face redrawn a frame (SkyReflectionCube.cs); 1 once every face is
+            // drawn, 0 with -oldskyreflect (the sky worked out per pixel, as before).
+            TEXTURECUBE(_PunchySkyCube);
+            SAMPLER(sampler_PunchySkyCube);
+            float _PunchySkyCubeReady;
             // How far the ripples bend the view of what's under the water, in screen units (0: off, -waterrefraction 0).
             // CaveSystem sets it with the other water globals; a global so the profiler can compare.
             float _PunchyRefraction;
@@ -1023,7 +1028,13 @@ Shader "Punchy/Water"
                 // whatever the screen-space march finds.
                 // Cave water is under rock even near a mouth, where the camera isn't counted as underground yet.
                 half underRock = max(_PunchyUnderground, _UnderRock);
-                half3 reflection = PunchySkyColor(r, false, true) * lerp(1, 0.04, underRock);
+                // (From the sky cube when it's ready: the same sky, ~5.5 ms less at a river on High, q211.)
+                half3 reflection;
+                [branch] if (_PunchySkyCubeReady > 0.5)
+                    reflection = SAMPLE_TEXTURECUBE_LOD(_PunchySkyCube, sampler_PunchySkyCube, r, 0).rgb;
+                else
+                    reflection = PunchySkyColor(r, false, true);
+                reflection *= lerp(1, 0.04, underRock);
                 fresnel *= 1 - 0.5 * murk * (1 - viscous);
                 fresnel *= 1 - 0.6 * caveRun;
                 // (A fall's face, seen side on, would mirror the whole bright sky through its flat-water normal.)
