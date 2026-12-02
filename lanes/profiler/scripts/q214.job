@@ -1,0 +1,11 @@
+# q214: the terrain's cave-mouth clip() in every pass (prepass included) turns off early depth rejection for every
+# chunk. P = bench/noclip (main 0528050 with TerrainCaveClip empty: the ceiling for an unclipped variant on chunks with
+# no mouth; holes show at cave mouths, none in these views), M = main 0528050. Forest, town, river, High, 4 rounds.
+# Fresh boot (12-01).
+Q=q214; TITLE="Terrain without its cave clip (ceiling)"
+BUILDS="a84eb18 0528050"
+VIEWS="forest town river"
+view() { echo "-hitchms 200 -benchstops $1"; }
+ARMS="P M"
+arm() { case $1 in P) echo "Profile-a84eb18";; M) echo "Profile-0528050";; esac; }
+ROUNDS=4; GFX="High"; REF=M; BAR=1; RUNTIMEOUT=900
