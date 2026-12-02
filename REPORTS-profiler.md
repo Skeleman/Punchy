@@ -5158,3 +5158,12 @@ frame from the main camera; Water.shader samples it in a [branch] once ready; -o
 - Shots: river C vs M 9.6 against O vs M 10.4; town C vs M 12.5 is C's last game's 62 s stall moving the clock
   (images match). 0 exceptions, 0 NaN.
 - The stall now hits every river game at 7-23 s into the stop: a reliable trigger, if the stall is worth another look.
+
+## q214: the terrain's cave-mouth clip costs nothing measurable; no variant needed
+Fresh boot (12-01), no stalls in any of 24 games. P = bench/noclip a84eb18 (TerrainCaveClip empty in every pass: the
+most an unclipped variant could give), M = main 0528050, High, 4 rounds: forest -0.12, town -0.03, river -0.30 ms.
+Depth priming already keeps the opaque pass's cost to visible pixels, and the prepass's terrain cost isn't early-Z
+lost to the clip. Dropped; bench/noclip stays unmerged. Side note: main's river is 48.2 ms here against 51.6 in q211
+before #736 (another day, so only a rough confirmation of the sky cube's gain).
+What's left at the river (48 ms): the reflection march ~7 ms (a look decision for Zach: half-resolution march, or
+Medium's water reflections defaulting lower), the water's other shading, and opaque terrain on the close rock face.
