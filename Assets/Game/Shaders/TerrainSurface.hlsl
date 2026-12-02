@@ -37,7 +37,7 @@ struct TerrainAttributes
 // this, or the hole would cast shadows or block the depth texture.
 void TerrainCaveClip(float mouthCut)
 {
-    clip(mouthCut);
+    // BENCH ONLY: no cave-mouth cut, the most early depth rejection could give
 }
 
 // Geomorphing: vertices slide onto the next-coarser LOD's surface as they approach the distance where their
