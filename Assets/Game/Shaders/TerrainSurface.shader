@@ -654,11 +654,15 @@ Shader "Punchy/Terrain Surface"
                 {
                     float2 gq[3] = { input.positionWS.zy, p, input.positionWS.xy };
                     half grain = 0;
+                    // (Only the planes the ground faces, as MicroDetailTriplanar: on level ground that is one of the three.)
                     [unroll] for (int gi = 0; gi < 3; gi++)
                     {
-                        float2 g = gq[gi];
-                        half2 fine = Specks(g, 15, 11.3, 0.38), clod = Specks(g, 4, 2.9, 0.22);
-                        grain += (Grain(g * 37) * 0.6 * grainFine + (fine.y * 0.4 + fine.x * 0.6) * grainCoarse + clod.x * 1.4 * grainClod) * triW[gi];
+                        [branch] if (triW[gi] > 0.02)
+                        {
+                            float2 g = gq[gi];
+                            half2 fine = Specks(g, 15, 11.3, 0.38), clod = Specks(g, 4, 2.9, 0.22);
+                            grain += (Grain(g * 37) * 0.6 * grainFine + (fine.y * 0.4 + fine.x * 0.6) * grainCoarse + clod.x * 1.4 * grainClod) * triW[gi];
+                        }
                     }
                     albedo *= 1 + grain * 0.5 * bare * (1 - frost);
                 }
