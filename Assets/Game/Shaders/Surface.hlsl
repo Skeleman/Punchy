@@ -70,8 +70,17 @@ PunchySurface PunchySurfaceAt(float3 positionWS, half3 normalWS)
     return s;
 }
 
+#ifdef PUNCHY_TERRAIN_BENCH
+float _PunchyTerrainOff;   // BENCH ONLY (bench/terrainparts): -terrainoff bits
+#endif
+
 PunchyLit PunchySurfaceLight(PunchySurface s)
 {
+    #ifdef PUNCHY_TERRAIN_BENCH
+    uint benchOff = (uint)_PunchyTerrainOff;
+    #else
+    uint benchOff = 0;
+    #endif
     PunchyLit lit;
     #ifdef PUNCHY_SURFACE_SHADOW_FADE
     lit.sun = GetMainLight(TransformWorldToShadowCoord(s.shadowPositionWS), s.shadowPositionWS, half4(1, 1, 1, 1));
@@ -85,20 +94,27 @@ PunchyLit PunchySurfaceLight(PunchySurface s)
     #else
     lit.realShade = (1 - lit.sun.shadowAttenuation) * (1 - handOff);
     #endif
-    lit.wide = PunchyWideShadow(s.shadowPositionWS, s.wideNormalWS);
+    lit.wide = 0;
+    [branch] if (!(benchOff & 64u))
+        lit.wide = PunchyWideShadow(s.shadowPositionWS, s.wideNormalWS);
     lit.tiers = PunchyShadowHandOff(lit.realShade, lit.wide, handOff);
-    lit.cloud = PunchyCloudShadow(s.shadowPositionWS);
+    lit.cloud = 0;
+    [branch] if (!(benchOff & 64u))
+        lit.cloud = PunchyCloudShadow(s.shadowPositionWS);
     lit.shadow = lit.tiers * (1 - lit.cloud);
     lit.shadow *= s.sunReach;
     lit.ambient = SampleSH(s.normalWS) * s.skyReach;
-    lit.glow = PunchyGlowLight(s.positionWS, s.normalWS);
+    lit.glow = 0;
+    [branch] if (!(benchOff & 32u))
+        lit.glow = PunchyGlowLight(s.positionWS, s.normalWS);
     #ifdef PUNCHY_SURFACE_GLOW_WORLD
-    [branch] if (s.glowWorldReach > 0)
+    [branch] if (s.glowWorldReach > 0 && !(benchOff & 32u))
         lit.glow += PunchyGlowWorld(s.positionWS, s.normalWS) * s.glowWorldReach;
     #endif
     lit.lights = 0;
     #ifdef PUNCHY_SURFACE_REAL_LIGHTS
-    lit.lights = PunchyRealLights(s.positionWS, s.normalWS, s.positionCS);
+    [branch] if (!(benchOff & 32u))
+        lit.lights = PunchyRealLights(s.positionWS, s.normalWS, s.positionCS);
     #endif
     lit.lantern = 0;
     #if defined(PUNCHY_SURFACE_LANTERN) && !(defined(PUNCHY_SURFACE_REAL_LIGHTS) && PUNCHY_REAL_LIGHTS)

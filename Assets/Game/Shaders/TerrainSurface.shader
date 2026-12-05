@@ -49,6 +49,7 @@ Shader "Punchy/Terrain Surface"
             #include "RiverCurtains.hlsl"   // (R-21: rock beside a river fall is wet with spray)
             #define PUNCHY_SURFACE_GLOW_WORLD
             #define PUNCHY_SURFACE_REAL_LIGHTS
+            #define PUNCHY_TERRAIN_BENCH
             #include "Surface.hlsl"
             #include "ScreenSize.hlsl"
             #include "SeepStreaks.hlsl"
@@ -458,6 +459,7 @@ Shader "Punchy/Terrain Surface"
                 TerrainCaveClip(input.cave);
 
                 float distance = length(input.positionWS - GetCameraPositionWS());
+                uint toff = (uint)_PunchyTerrainOff;   // BENCH ONLY: -terrainoff bits
                 // The fixed-metre detail fades below were tuned at the reference view (Medium, 60 degrees, 1080 lines); they
                 // read this, so they keep the same on-screen size in any other view (rule 20, ScreenSize.hlsl).
                 float refDistance = PunchyReferenceDistance(distance);
@@ -497,7 +499,7 @@ Shader "Punchy/Terrain Surface"
                 float3 triW = TriplanarWeights(normalize(input.normalWS));
                 float3 microSlope = 0;
                 float3 micro = float3(0, 0, 0.5);
-                [branch] if (max(octaves.x, max(octaves.y, octaves.z)) > 0.001)
+                [branch] if (max(octaves.x, max(octaves.y, octaves.z)) > 0.001 && !(toff & 512u))
                     micro = MicroDetailTriplanar(input.positionWS, triW, octaves, microSlope);
 
                 // Rain: flat ground collects puddles (dark, mirror-smooth, no relief); elsewhere wet ground just
@@ -514,14 +516,20 @@ Shader "Punchy/Terrain Surface"
                                    + (PunchyValueNoise(p * 3.1 + 7.7) - 0.5) * 0.12;
                     shore = smoothstep(shoreEdge - 0.05, shoreEdge + 0.05, saturate(-input.extra.w)) * (1 - saturate(input.extra.z * 2));
                 }
-                shore = max(shore, PunchyFallWet(input.positionWS) * (1 - saturate(input.extra.z * 2)));   // (R-21: fall spray)
-                half seepMoss;
-                half3 seepMossColor;
-                half seep = PunchySeepWet(input.positionWS, seepMoss, seepMossColor) * (1 - saturate(input.extra.z * 2));
+                half seepMoss = 0;
+                half3 seepMossColor = 0;
+                half seep = 0;
+                [branch] if (!(toff & 1u))
+                {
+                    shore = max(shore, PunchyFallWet(input.positionWS) * (1 - saturate(input.extra.z * 2)));   // (R-21: fall spray)
+                    seep = PunchySeepWet(input.positionWS, seepMoss, seepMossColor) * (1 - saturate(input.extra.z * 2));
+                }
                 // Item 22: only level ground pools (under about 10 degrees; the vertex normal, so fine relief can't
                 // tilt a flat into a slope or a slope into a flat).
                 half flatness = smoothstep(0.975, 0.99, normalize(input.normalWS).y);
-                half puddleNoise = PunchyValueNoise(p / 2.3) * 0.65 + PunchyValueNoise(p / 0.9 + 5.1) * 0.35;
+                half puddleNoise = 0;
+                [branch] if (!(toff & 2u))
+                    puddleNoise = PunchyValueNoise(p / 2.3) * 0.65 + PunchyValueNoise(p / 0.9 + 5.1) * 0.35;
                 // W-98: puddles gather in the dips (the mesh's hollow depth: how far below the ground round it, and
                 // only where it rises on every side), the noise cutting them into separate pools with crisp edges (a
                 // dip that glazes over whole reads as dark ground, not water), spreading as the rain goes on; none on
@@ -567,7 +575,7 @@ Shader "Punchy/Terrain Surface"
                     float pixelsC = ppmC / max(distance, 0.01);
                     crackOn = input.cracks * (input.extra.w <= 0.01) * (1 - rockFace) * (1 - puddle);
                     half fadeBig = saturate((0.9 * pixelsC - 4) / 4);
-                    [branch] if (crackOn > 0.01 && fadeBig > 0.001)
+                    [branch] if (crackOn > 0.01 && fadeBig > 0.001 && !(toff & 256u))
                     {
                         float2 crackSlope = CrackPlates(p, 1 / pixelsC, fadeBig, saturate((0.32 * pixelsC - 4) / 4), crackLine, crackRim, crackTone);
                         normalWS = normalize(normalWS - half3(crackSlope.x, 0, crackSlope.y) * crackOn);
@@ -581,7 +589,7 @@ Shader "Punchy/Terrain Surface"
                 // W-112: ground round a mouth takes the grain the cave walls carry there, so neither side turns smooth.
                 half mouth = (1 - smoothstep(1.5, 8, input.cave)) * smoothstep(15.6, 31.2, pxmR);
                 steep = max(steep, mouth * 0.7);
-                if (steep > 0.01 && _PunchyCaveDetailReady > 0)
+                if (steep > 0.01 && _PunchyCaveDetailReady > 0 && !(toff & 4u))
                 {
                     // One scale (Cave.shader's groundGrainScale): one that varies over the ground smears far from the origin.
                     float3 q = input.positionWS * 0.6;
@@ -601,7 +609,7 @@ Shader "Punchy/Terrain Surface"
                     float pxm = ppm / max(distance, 0.01);
                     bool rockNoise = _PunchyRockCost.x < 0.5, rockTwo = _PunchyRockCost.y < 0.5;
                     // Row 2's cost switches: no beds (and no slabs) at all, or the thick set and one slab read only.
-                    [branch] if (rockNoise)
+                    [branch] if (rockNoise && !(toff & 8u))
                     {
                         float3 rockN = normalWS;
                         float wy;
@@ -639,7 +647,7 @@ Shader "Punchy/Terrain Surface"
                 // pattern fades from 4 to 2 pixels of its own size (DetailPolicy.ScreenSize) to the same average tone.
                 half bare = detailMask * (1 - rockFace) * (1 - input.extra.y) * (1 - saturate(input.extra.z * 4));
                 half grainFine = saturate(pxmR / 37 * 0.5 - 1), grainCoarse = saturate(pxmR / 15 * 0.5 - 1), grainClod = saturate(pxmR / 4 * 0.5 - 1);
-                [branch] if (bare * grainClod > 0.001)
+                [branch] if (bare * grainClod > 0.001 && !(toff & 256u))
                 {
                     float2 gq[3] = { input.positionWS.zy, p, input.positionWS.xy };
                     half grain = 0;
@@ -653,7 +661,7 @@ Shader "Punchy/Terrain Surface"
                 }
                 half frostGlint = 0;
                 half rimeFine = saturate(pxmR / 60 * 0.5 - 1), rimeMid = saturate(pxmR / 16 * 0.5 - 1), rimeCoarse = saturate(pxmR * 0.03 * 0.5 - 1), rimePatch = saturate(pxmR * 0.8 * 0.5 - 1);
-                [branch] if (frost * rimePatch > 0.001)
+                [branch] if (frost * rimePatch > 0.001 && !(toff & 256u))
                 {
                     float2 rp = p + (float2(PunchyValueNoise(p * 2.3), PunchyValueNoise(p * 2.3 + 4.1)) - 0.5) * 0.3;   // warped, so the crystals don't line up
                     half crystal = max(Specks(rp, 14, 8.1, 0.4).x, 0) - 0.02;   // bright only, less its mean cover
@@ -664,7 +672,7 @@ Shader "Punchy/Terrain Surface"
                 }
                 half grassy = input.extra.y * (input.extra.w <= 0.01) * (1 - rockFace) * triW.y;
                 half strokeFine = saturate(pxmR * 0.03 * 0.5 - 1), strokeCoarse = saturate(pxmR * 0.07 * 0.5 - 1);
-                [branch] if (grassy * strokeCoarse > 0.001)
+                [branch] if (grassy * strokeCoarse > 0.001 && !(toff & 256u))
                 {
                     float2 sp = p + (float2(PunchyValueNoise(p * 1.7), PunchyValueNoise(p * 1.7 + 5.3)) - 0.5) * 0.35;   // bent, not combed
                     half strokes = BladeStrokes(sp, 0.45, float2(0.03, 0.1)) * strokeFine + BladeStrokes(sp + 3.1, -0.9, float2(0.06, 0.18)) * strokeCoarse;
@@ -673,7 +681,7 @@ Shader "Punchy/Terrain Surface"
                 half snowy = smoothstep(0.08, 0.4, input.extra.z) * (input.extra.w <= 0.01) * (1 - rockFace) * triW.y;
                 half rippleOn = saturate(pxmR * 0.12 * 0.5 - 1), sastrugiOn = saturate(pxmR * 1.3 * 0.5 - 1), glitterOn = saturate(pxmR * 0.083 * 0.5 - 1);
                 half glitter = 0;
-                [branch] if (snowy * sastrugiOn > 0.001)
+                [branch] if (snowy * sastrugiOn > 0.001 && !(toff & 256u))
                 {
                     float2 across = float2(0.8, 0.6);
                     float2 wp = float2(dot(p, across), dot(p, float2(-0.6, 0.8)));
@@ -698,7 +706,7 @@ Shader "Punchy/Terrain Surface"
                 }
                 // W-166: stony river beds (RiverBed's rough bump under water) lie in cobbles with a few big stones.
                 half bedStony = smoothstep(0.55, 0.85, input.bump) * (-input.extra.w > 0.999) * (1 - rockFace) * (1 - saturate(input.extra.y * 2));
-                [branch] if (bedStony > 0.001)
+                [branch] if (bedStony > 0.001 && !(toff & 256u))
                 {
                     float bedFoot = 1 / max(pxmR, 1e-3);
                     const float2x2 bedTurn = float2x2(0.8, -0.6, 0.6, 0.8);
@@ -747,7 +755,7 @@ Shader "Punchy/Terrain Surface"
                 }
                 // Rock strata (mesa cliffs, canyon walls): bands of darker red and paler cream rock by height, a thick
                 // set and a thin one, wandering a little along the cliff. Broad enough to read from far off.
-                [branch] if (input.strata > 0.01)
+                [branch] if (input.strata > 0.01 && !(toff & 256u))
                 {
                     float y = input.positionWS.y + (PunchyValueNoise(p * 0.02) - 0.5) * 6 + (PunchyValueNoise(p * 0.11) - 0.5) * 1.2;
                     half band = PunchyValueNoise(float2(y / 4.5, 7.1)) * 0.7 + PunchyValueNoise(float2(y / 1.1, 3.3)) * 0.3;
@@ -772,7 +780,7 @@ Shader "Punchy/Terrain Surface"
                 // R-19's fades (screen size, not metres). Wet from rain (drying over time), shores and fall spray.
                 half stoneOn = 0, stoneCrevice = 0, stoneWet = 0;
                 half3 stoneN0 = normalWS;
-                [branch] if (rockFace > 0.001 && _PunchyCaveDetailReady > 0)
+                [branch] if (rockFace > 0.001 && _PunchyCaveDetailReady > 0 && !(toff & 16u))
                 {
                     float ppmS = _PunchyTerrainDetailPpm > 0 ? _PunchyTerrainDetailPpm : 935 * detailFar / 110;
                     stoneOn = rockFace;
@@ -806,7 +814,7 @@ Shader "Punchy/Terrain Surface"
                 albedo *= lerp(1, 0.72 - 0.12 * porosity, wet);   // (sand drinks it in: darker, not shinier)
                 // The wet band is patchy (W-43b): dark mud in some stretches, grey shingle and stones in others, so the
                 // bank reads as worn earth rather than a painted stripe.
-                [branch] if (shore > 0.01)
+                [branch] if (shore > 0.01 && !(toff & 256u))
                 {
                     half bandMix = smoothstep(0.35, 0.7, PunchyValueNoise(p * 0.21 + 8.3) * 0.75 + PunchyValueNoise(p * 1.9) * 0.25);
                     // Shingle pebbles from the shared rubble (hash-jittered, turned cells): square grain cells read as a checker.
@@ -841,7 +849,11 @@ Shader "Punchy/Terrain Surface"
                 surface.emission = input.emission * _EmissionScale;
                 surface.alpha = 1;
 
-                half4 color = UniversalFragmentPBR(inputData, surface);
+                half4 color;
+                [branch] if (toff & 1024u)
+                    color = half4(surface.albedo * (lit.sun.color * saturate(dot(inputData.normalWS, lit.sun.direction)) * lit.sun.shadowAttenuation + inputData.bakedGI) + surface.emission, 1);
+                else
+                    color = UniversalFragmentPBR(inputData, surface);
                 color.rgb += PunchyGlintLight(lit.sun, glitter);
                 [branch] if (stoneOn * stoneWet > 0.01)
                 {
@@ -879,7 +891,8 @@ Shader "Punchy/Terrain Surface"
                 // shadow where they overlap, so it never doubles (Surface.hlsl).
                 color.rgb = PunchySurfaceSunDim(color.rgb, ps, lit, inputData.bakedGI);
 
-                color.rgb = PunchySurfaceFinish(color.rgb, ps);
+                [branch] if (!(toff & 128u))
+                    color.rgb = PunchySurfaceFinish(color.rgb, ps);
                 return color;
             }
             ENDHLSL

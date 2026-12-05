@@ -21,6 +21,9 @@ namespace Punchy.Rendering
         public static float SlabPixels = Mathf.Max(0f, Number("-rockslabpx", 0f));
 
         static readonly int CostId = Shader.PropertyToID("_PunchyRockCost");
+        /// <summary>BENCH ONLY (bench/terrainparts): terrain shader parts switched off, as bits ("-terrainoff n").</summary>
+        static readonly float TerrainOff = Number("-terrainoff", 0f);
+        static readonly int TerrainOffId = Shader.PropertyToID("_PunchyTerrainOff");
         static SteepRockCost instance;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -38,6 +41,7 @@ namespace Punchy.Rendering
             var preset = GraphicsSettings.Preset;
             var plain = HighOnly && (preset == GraphicsPreset.Low || preset == GraphicsPreset.Medium);
             Shader.SetGlobalVector(CostId, new Vector4(plain ? 1f : 0f, OneOctave ? 1f : 0f, SlabPixels, 0f));
+            Shader.SetGlobalFloat(TerrainOffId, TerrainOff);
         }
 
         void OnDestroy()
