@@ -567,18 +567,14 @@ Shader "Punchy/Cave"
                     float3 microW = saturate((float3(3.0, 0.7, 0.21) * groundPxm - 2) / 2) * 0.8 * smoothstep(0.574, 0.766, shape.y);
                     [branch] if (max(microW.x, max(microW.y, microW.z)) > 0.001)
                     {
-                        float3 mh;
-                        float mc = 0;
-                        [unroll] for (int mi = 0; mi < 3; mi++)
-                        {
-                            float2 mp = p.xz + (mi == 1 ? float2(0.04, 0) : mi == 2 ? float2(0, 0.04) : float2(0, 0));
-                            float swell = microW.x > 0.001 ? (PunchyValueNoise(mp / 3.0 + 41.7) - 0.5) * microW.x : 0;
-                            float mhi = microW.y > 0.001 ? (PunchyValueNoise(mp / 0.7) - 0.5) * 0.6 * microW.y : 0;
-                            mhi += microW.z > 0.001 ? (PunchyValueNoise(mp / 0.21 + 17.3) - 0.5) * 0.4 * microW.z : 0;
-                            mh[mi] = mhi + swell * 1.6;
-                            if (mi == 0) mc = mhi + swell * 0.4;
-                        }
-                        groundNormal = normalize(groundNormal - float3(mh.y - mh.x, 0, mh.z - mh.x) / 0.04 * 0.45);
+                        // (Each octave's slope comes with its value, as TerrainSurface's MicroDetail does it.)
+                        float3 ms = PunchyValueNoiseGrad(p.xz / 3.0 + 41.7);
+                        float3 m1 = PunchyValueNoiseGrad(p.xz / 0.7);
+                        float3 m2 = PunchyValueNoiseGrad(p.xz / 0.21 + 17.3);
+                        float swell = (ms.x - 0.5) * microW.x;
+                        float mc = (m1.x - 0.5) * 0.6 * microW.y + (m2.x - 0.5) * 0.4 * microW.z + swell * 0.4;
+                        float2 mslope = ms.yz * (1.6 * microW.x / 3.0) + m1.yz * (0.6 * microW.y / 0.7) + m2.yz * (0.4 * microW.z / 0.21);
+                        groundNormal = normalize(groundNormal - float3(mslope.x, 0, mslope.y) * 0.45);
                         groundAlbedo *= 1 + mc * 0.5;
                     }
                     [branch] if (level > 0.01 && _PunchyCaveDetailReady > 0)

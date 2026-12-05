@@ -195,19 +195,6 @@ Shader "Punchy/Terrain Surface"
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
-            // Fine relief: a three-octave height noise (swells ~3 m, clods ~0.7 m, grain ~0.2 m), each weighted by how much
-            // of it is left at this distance (w: x 3 m, y 0.7 m, z 0.21 m), centred on 0. An octave that has faded out
-            // costs nothing. The 3 m octave is taller in the slope (s) than in the colour, so far ground keeps its relief
-            // without blotching.
-            float2 MicroHeight(float2 p, float3 w)   // x for the slope, y for the colour
-            {
-                float h = 0, swell = 0;
-                [branch] if (w.x > 0.001) swell = (PunchyValueNoise(p / 3.0 + 41.7) - 0.5) * w.x;
-                [branch] if (w.y > 0.001) h += (PunchyValueNoise(p / 0.7) - 0.5) * 0.6 * w.y;
-                [branch] if (w.z > 0.001) h += (PunchyValueNoise(p / 0.21 + 17.3) - 0.5) * 0.4 * w.z;
-                return float2(h + swell * 1.6, h + swell * 0.4);
-            }
-
             // How much of each fine-relief octave (x 3 m, y 0.7 m, z 0.21 m) is left at this distance: each fades from 4 to
             // 2 reference pixels of its own wavelength (DetailPolicy.ScreenSize), before it could shimmer.
             float3 MicroFades(float distance, float detailFar)
@@ -404,11 +391,35 @@ Shader "Punchy/Terrain Surface"
                 return slope;
             }
 
+            // Fine relief: a three-octave height noise (swells ~3 m, clods ~0.7 m, grain ~0.2 m), each weighted by how much
+            // of it is left at this distance (w: x 3 m, y 0.7 m, z 0.21 m), centred on 0. An octave that has faded out
+            // costs nothing. The 3 m octave is taller in the slope (s) than in the colour, so far ground keeps its relief
+            // without blotching.
+            // Each octave's slope comes with its value from the same four hashes (it used to be finite differences 4 cm
+            // apart: three heights, so nine noises, for one).
             float3 MicroDetail(float2 p, float3 w)   // xy = slope (dh/dx, dh/dz), z = height (0.5 = level)
             {
-                const float e = 0.04;
-                float2 h = MicroHeight(p, w);
-                return float3((MicroHeight(p + float2(e, 0), w).x - h.x) / e, (MicroHeight(p + float2(0, e), w).x - h.x) / e, 0.5 + h.y);
+                float h = 0, swell = 0;
+                float2 slope = 0, swellSlope = 0;
+                [branch] if (w.x > 0.001)
+                {
+                    float3 n = PunchyValueNoiseGrad(p / 3.0 + 41.7);
+                    swell = (n.x - 0.5) * w.x;
+                    swellSlope = n.yz * (w.x / 3.0);
+                }
+                [branch] if (w.y > 0.001)
+                {
+                    float3 n = PunchyValueNoiseGrad(p / 0.7);
+                    h += (n.x - 0.5) * 0.6 * w.y;
+                    slope += n.yz * (0.6 * w.y / 0.7);
+                }
+                [branch] if (w.z > 0.001)
+                {
+                    float3 n = PunchyValueNoiseGrad(p / 0.21 + 17.3);
+                    h += (n.x - 0.5) * 0.4 * w.z;
+                    slope += n.yz * (0.4 * w.z / 0.21);
+                }
+                return float3(slope + swellSlope * 1.6, 0.5 + h + swell * 0.4);
             }
 
             float3 TriplanarWeights(float3 n)   // x: zy plane, y: xz, z: xy
@@ -643,11 +654,15 @@ Shader "Punchy/Terrain Surface"
                 {
                     float2 gq[3] = { input.positionWS.zy, p, input.positionWS.xy };
                     half grain = 0;
+                    // (Only the planes the ground faces, as MicroDetailTriplanar: on level ground that is one of the three.)
                     [unroll] for (int gi = 0; gi < 3; gi++)
                     {
-                        float2 g = gq[gi];
-                        half2 fine = Specks(g, 15, 11.3, 0.38), clod = Specks(g, 4, 2.9, 0.22);
-                        grain += (Grain(g * 37) * 0.6 * grainFine + (fine.y * 0.4 + fine.x * 0.6) * grainCoarse + clod.x * 1.4 * grainClod) * triW[gi];
+                        [branch] if (triW[gi] > 0.02)
+                        {
+                            float2 g = gq[gi];
+                            half2 fine = Specks(g, 15, 11.3, 0.38), clod = Specks(g, 4, 2.9, 0.22);
+                            grain += (Grain(g * 37) * 0.6 * grainFine + (fine.y * 0.4 + fine.x * 0.6) * grainCoarse + clod.x * 1.4 * grainClod) * triW[gi];
+                        }
                     }
                     albedo *= 1 + grain * 0.5 * bare * (1 - frost);
                 }
