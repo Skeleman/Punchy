@@ -1,0 +1,20 @@
+# q217: terrain shader same-look savings from q215/q216 (b/perf-microrelief 2ef7da0): fine relief's slope from
+# PunchyValueNoiseGrad (3 noises a plane, was 9 by finite differences; Cave's mouth copy too), and the dirt grain only on
+# the triplanar planes the ground faces. C = 2ef7da0, M and N = main 0528050 (N vs M shots are the noise floor).
+# River, forest and town, High, 4 rounds. after(): last shots C vs M and N vs M, exceptions and NaN in C's logs.
+Q=q217; TITLE="Terrain fine relief and grain savings"
+BUILDS="2ef7da0"
+VIEWS="river forest town"
+view() { echo "-hitchms 200 -benchstops $1"; }
+ARMS="C M N"
+arm() { case $1 in C) echo "Profile-2ef7da0";; M|N) echo "Profile-0528050";; esac; }
+ROUNDS=4; GFX="High"; REF=M; BAR=1; RUNTIMEOUT=900
+after() {
+  [ -n "${DRY:-}" ] && return
+  local v f
+  for v in $VIEWS; do
+    python "$S/shotdiff.py" "$R/$Q-shots/$v-C/$v.png" "$R/$Q-shots/$v-M/$v.png" "$v C vs M" 2>/dev/null
+    python "$S/shotdiff.py" "$R/$Q-shots/$v-N/$v.png" "$R/$Q-shots/$v-M/$v.png" "$v N vs M" 2>/dev/null
+  done
+  for f in "$R"/q-$Q-*-C-cs100-*.log; do echo "$(basename $f .log): exc $(grep -ac 'Exception' $f) nan $(grep -aic '\bnan\b' $f)"; done
+}

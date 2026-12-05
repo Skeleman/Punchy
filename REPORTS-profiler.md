@@ -5167,3 +5167,27 @@ lost to the clip. Dropped; bench/noclip stays unmerged. Side note: main's river 
 before #736 (another day, so only a rough confirmation of the sky cube's gain).
 What's left at the river (48 ms): the reflection march ~7 ms (a look decision for Zach: half-resolution march, or
 Medium's water reflections defaulting lower), the water's other shading, and opaque terrain on the close rock face.
+
+## q215/q216: the terrain shader's cost by part
+bench/terrainparts bb13835 (main 0528050 + "-terrainoff <bits>", bench only): each arm turns one part of
+TerrainSurface's forward pass off; A turns them all off; M has no flag. High, 3 rounds. q215's river leg hit the ~60 s
+present-wait stall in 30 of 36 rounds (the laptop's stalling state came back for about three hours), so q216 ran the
+river again: clean, no stalls.
+
+| part off | river (M 47.8) | forest (M ~25.4) |
+|---|---|---|
+| all (A) | -13.5 | -4.3 |
+| fine relief (MicroDetailTriplanar) | -4.0 | ~-1.5 (one clean round) |
+| albedo patterns (grain, rime, strokes, beds, cracks, strata, shingle) | -2.0 | ~-0.6 to -1.2 |
+| fall spray + seep wetness | -0.9 | noise |
+| URP's PBR call (as Lambert) | -0.9 | noise |
+| rock beds + slabs | -0.7 | noise |
+| glow + real lights | -0.5 | noise |
+| puddles, steep grain, stone surface, wide/cloud shadows, atmosphere | within +-0.4 | noise |
+
+The parts sum to less than A (about -9.6 at the river): with everything off the compiler drops shared work too.
+Fine relief costs what it does because MicroDetail took the slope by finite differences (three MicroHeights, nine value
+noises a plane); the dirt grain ran all three triplanar planes' specks (27 hashes) whatever their weight.
+Candidate b/perf-microrelief 2ef7da0: PunchyValueNoiseGrad (SkyCommon) gives value and gradient from one noise's four
+hashes, so three noises a plane (Cave's mouth copy too, so the seam still matches), and the grain loop branches on the
+plane's weight (> 0.02, as the relief). Bench: q217 (C vs main M, N = main again for the shots' noise floor).
