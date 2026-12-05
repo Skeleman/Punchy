@@ -1,0 +1,12 @@
+# q215: the terrain shader's GPU cost by part. bench/terrainparts bb13835 (main 0528050 + -terrainoff bits, bench only):
+# 1 fall spray + seep wetness, 2 puddle noise (and puddles), 4 steep grain, 8 rock beds + slabs, 16 stone surface + spec,
+# 32 glow + real lights, 64 wide + cloud shadows, 128 atmosphere, 256 albedo patterns, 512 fine relief, 1024 plain
+# Lambert for URP's PBR (its light loop and second shadow read); A = all of them. Every arm the same build; M = no flag.
+# River (rock face, banks) and forest, High, 3 rounds. Each arm's "vs M" is what that part costs there.
+Q=q215; TITLE="Terrain shader cost by part"
+BUILDS="bb13835"
+VIEWS="river forest"
+view() { echo "-hitchms 200 -benchstops $1"; }
+ARMS="M o1 o2 o4 o8 o16 o32 o64 o128 o256 o512 o1024 A"
+arm() { case $1 in M) echo "Profile-bb13835";; A) echo "Profile-bb13835 -terrainoff 2047";; o*) echo "Profile-bb13835 -terrainoff ${1#o}";; esac; }
+ROUNDS=3; GFX="High"; REF=M; BAR=1; RUNTIMEOUT=900
