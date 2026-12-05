@@ -147,6 +147,21 @@ float PunchyValueNoise(float2 p)
                 lerp(PunchyCellHash(i + int2(0, 1)), PunchyCellHash(i + int2(1, 1)), u.x), u.y);
 }
 
+// PunchyValueNoise with its gradient, from the same four cell hashes: x the value, yz its slope d/dp. The fine relief
+// (TerrainSurface, Cave) gets its slope this way rather than by finite differences, which took three noises for one.
+float3 PunchyValueNoiseGrad(float2 p)
+{
+    float2 fl = floor(p);
+    int2 i = int2(fl);
+    float2 f = p - fl;
+    float2 u = f * f * (3 - 2 * f);
+    float2 du = 6 * f * (1 - f);
+    float a = PunchyCellHash(i), b = PunchyCellHash(i + int2(1, 0));
+    float c = PunchyCellHash(i + int2(0, 1)), d = PunchyCellHash(i + int2(1, 1));
+    float k = a - b - c + d;
+    return float3(lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y), du.x * (b - a + k * u.y), du.y * (c - a + k * u.x));
+}
+
 float PunchyFbm(float2 p, int octaves)
 {
     float sum = 0, amp = 0.5, norm = 0;
