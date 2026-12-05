@@ -5191,3 +5191,9 @@ noises a plane); the dirt grain ran all three triplanar planes' specks (27 hashe
 Candidate b/perf-microrelief 2ef7da0: PunchyValueNoiseGrad (SkyCommon) gives value and gradient from one noise's four
 hashes, so three noises a plane (Cave's mouth copy too, so the seam still matches), and the grain loop branches on the
 plane's weight (> 0.02, as the relief). Bench: q217 (C vs main M, N = main again for the shots' noise floor).
+
+## q217: fine relief and grain savings, merged (#737, d8d2cd08)
+C = b/perf-microrelief 2ef7da0, M and N = main 0528050, High, 4 rounds, no stalls. GPU vs the mean of M and N: river
+-2.05 (46.25 against 48.12/48.48), forest -1.19, town -1.14; every C round under every main round. Shots C vs M at the
+noise floor (N vs M): river 9.38/9.22, forest 2.12/2.03, town 0.87/0.63 (townsfolk; matched by eye). 0 exc, 0 NaN.
+Left in the terrain at the river: the other albedo patterns (~1-1.5), spray/seep and the PBR call (~0.9 each).
