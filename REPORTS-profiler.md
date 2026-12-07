@@ -5197,3 +5197,20 @@ C = b/perf-microrelief 2ef7da0, M and N = main 0528050, High, 4 rounds, no stall
 -2.05 (46.25 against 48.12/48.48), forest -1.19, town -1.14; every C round under every main round. Shots C vs M at the
 noise floor (N vs M): river 9.38/9.22, forest 2.12/2.03, town 0.87/0.63 (townsfolk; matched by eye). 0 exc, 0 NaN.
 Left in the terrain at the river: the other albedo patterns (~1-1.5), spray/seep and the PBR call (~0.9 each).
+
+## Audits while the GPU is lent to Stabby (12-07, no benches)
+- **Same-frame job waits:** 110 blocking waits in runtime scripts. 36 sit near a Schedule with no IsCompleted check.
+  All are fine: Finish/End methods after an IsCompleted poll elsewhere, once-per-world builds (RiverBaking,
+  RoadBaking, LandmarkBaking, Iceberg.Build, SaltTower.FindSpot, WeatherField's bake, CloudNoise), debug tools, or
+  per-frame waits only behind an A/B or log flag (ColossusCollision.LogPushes, CreatureRenderSystem.OldCull).
+  Stabby enforces this rule with a lint; Punchy keeps it by hand and currently holds it.
+- **Stabby's choices vs Punchy's:**
+  - Stabby already has the slope-from-noise fix (#737) and no triplanar planes (it uses 3D noise).
+  - Its water reflects a sky gradient and marches 8 steps growing 1.8x, against Punchy's up to 28 growing 1.22x;
+    the step count is the reflection look decision already with Zach.
+  - Its opaque texture is downsampled 2x (Punchy's is full resolution: a look call for refraction, not benched).
+  - Its grass is scattered per frame by a compute shader from the terrain triangles; Punchy's grass isn't a top
+    cost, so it's not a lead.
+  - Its octave fades use the pixel footprint (ddx/ddy), so grazing ground fades its fine octaves sooner, where
+    Punchy's MicroFades uses distance only. That would be cheaper and shimmer less at a grazing view, but it is a look
+    change (less fine detail on ground seen edge-on), so it's for Zach to decide.
