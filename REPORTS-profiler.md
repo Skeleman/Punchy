@@ -5214,3 +5214,21 @@ Left in the terrain at the river: the other albedo patterns (~1-1.5), spray/seep
   - Its octave fades use the pixel footprint (ddx/ddy), so grazing ground fades its fine octaves sooner, where
     Punchy's MicroFades uses distance only. That would be cheaper and shimmer less at a grazing view, but it is a look
     change (less fine detail on ground seen edge-on), so it's for Zach to decide.
+
+## q218: fine relief faded by view angle (Stabby's footprint idea), 12-07: no saving, dropped
+
+bench/grazefade 26213c4 (main d8d2cd08 + bench-only `-grazefade`): each fine-relief octave's on-screen size also counts
+the stretch of a pixel across slanted ground, 1/cos(view, ground normal); G1 the square root of it, G2 all of it (what
+Stabby's ddx footprint amounts to). River, High, 3 rounds; forest and town were not run (the laptop went back to Stabby).
+
+| river | mean GPU | vs M |
+|---|---|---|
+| M | 48.37 | |
+| G1 | 48.27 | -0.10 |
+| G2 | 48.37 | +0.00 |
+| N (= M) | 48.85 | +0.48 (the noise) |
+
+Shots: G1 8.4 and G2 10.4 vs M, N 10.0 (all at the noise floor). 0 exceptions, 0 NaN. After #737 the fine relief is three
+value-noise gradients a plane, each already behind its own fade branch, so fading more of it earlier buys nothing
+measurable here. The river was where relief cost most (q216: -4.0 ms before #737), so forest and town aren't worth the
+laptop time. Not proposed to Zach; the branch stays as a bench branch.
