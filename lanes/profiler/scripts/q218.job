@@ -1,0 +1,21 @@
+# q218: fine relief faded by its footprint across a slanted view (Stabby's ddx footprint idea, done by angle so it keeps
+# rule 20's reference pixels). bench/grazefade 26213c4 = main d8d2cd08 + -grazefade: G1 the square root of the stretch
+# 1/cos(view, ground), G2 all of it. M and N = the same build, no flag (N vs M shots are the noise floor). A LOOK CHANGE:
+# numbers and shots for Zach, nothing merges without his go. River, forest and town, High, 3 rounds.
+Q=q218; TITLE="Fine relief footprint fade by view angle"
+BUILDS="26213c4"
+VIEWS="river forest town"
+view() { echo "-hitchms 200 -benchstops $1"; }
+ARMS="M N G1 G2"
+arm() { case $1 in M|N) echo "Profile-26213c4";; G1) echo "Profile-26213c4 -grazefade 1";; G2) echo "Profile-26213c4 -grazefade 2";; esac; }
+ROUNDS=3; GFX="High"; REF=M; BAR=1; RUNTIMEOUT=900
+after() {
+  [ -n "${DRY:-}" ] && return
+  local v a f
+  for v in $VIEWS; do
+    for a in N G1 G2; do
+      python "$S/shotdiff.py" "$R/$Q-shots/$v-$a/$v.png" "$R/$Q-shots/$v-M/$v.png" "$v $a vs M" 2>/dev/null
+    done
+  done
+  for f in "$R"/q-$Q-*-G2-cs100-*.log; do echo "$(basename $f .log): exc $(grep -ac 'Exception' $f) nan $(grep -aic '\bnan\b' $f)"; done
+}
