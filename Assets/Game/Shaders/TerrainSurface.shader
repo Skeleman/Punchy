@@ -74,6 +74,7 @@ Shader "Punchy/Terrain Surface"
             // R-6: reference pixels a metre spans 1 m from the camera, times Detail (TerrainStreamingSystem). Each fine-relief
             // octave fades by its own on-screen size from this. Negative: the old fixed fade at _PunchyTerrainDetailFar.
             float _PunchyTerrainDetailPpm;
+            float _PunchyTerrainGraze;   // BENCH ONLY (bench/grazefade): 0 off, 1 sqrt of the slant stretch, 2 all of it
             // R-19 row 2: the steep rock's cost switches (SteepRockCost), all 0 by default = the full rock.
             // x 1: no beds and no slabs (grain only). y 1: one noise octave where the beds, their wander and the slabs
             // use two or more. z: reference pixels a 2.5 m slab must span before it shows (0: the default 2).
@@ -197,7 +198,7 @@ Shader "Punchy/Terrain Surface"
 
             // How much of each fine-relief octave (x 3 m, y 0.7 m, z 0.21 m) is left at this distance: each fades from 4 to
             // 2 reference pixels of its own wavelength (DetailPolicy.ScreenSize), before it could shimmer.
-            float3 MicroFades(float distance, float detailFar)
+            float3 MicroFades(float distance, float detailFar, float stretch)
             {
                 [branch] if (_PunchyTerrainDetailPpm < 0)
                 {
@@ -205,7 +206,7 @@ Shader "Punchy/Terrain Surface"
                     return float3(0, old, old);
                 }
                 float ppm = _PunchyTerrainDetailPpm > 0 ? _PunchyTerrainDetailPpm : 935 * detailFar / 110;
-                float3 pixels = float3(3.0, 0.7, 0.21) * ppm / max(distance, 0.01);
+                float3 pixels = float3(3.0, 0.7, 0.21) * ppm / max(distance * stretch, 0.01);
                 return saturate((pixels - 2) / 2);
             }
 
@@ -498,7 +499,10 @@ Shader "Punchy/Terrain Surface"
                 half mudLike = (1 - smoothstep(0.45, 0.6, input.bump)) * (1 - smoothstep(0.24, 0.34, dot(input.surface.rgb, half3(0.3, 0.5, 0.2)))) * (1 - input.extra.y);
                 half detailMask = max(input.bump, 0.75 * mudLike) * (input.extra.w <= 0.01);
                 half detailFade = (1 - smoothstep(detailFar * 0.36, detailFar, distance)) * detailMask;
-                float3 octaves = MicroFades(distance, detailFar) * detailMask;
+                // BENCH: a slanted view stretches a pixel's footprint along the ground by 1 / cos(view, normal).
+                float slant = 1 / max(abs(dot(normalize(input.normalWS), normalize(GetCameraPositionWS() - input.positionWS))), 0.05);
+                float stretch = _PunchyTerrainGraze > 1.5 ? slant : (_PunchyTerrainGraze > 0.5 ? sqrt(slant) : 1);
+                float3 octaves = MicroFades(distance, detailFar, stretch) * detailMask;
                 // R-19 (#281): steep faces, over about 45 degrees by the mesh's own normal (so fine relief can't speckle
                 // it), blend from 40 to 55 degrees to layered rock (below). The top-down relief and grain would only
                 // smear down a face as streaks, so they give way to it.

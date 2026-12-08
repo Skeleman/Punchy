@@ -21,6 +21,10 @@ namespace Punchy.Rendering
         public static float SlabPixels = Mathf.Max(0f, Number("-rockslabpx", 0f));
 
         static readonly int CostId = Shader.PropertyToID("_PunchyRockCost");
+        /// <summary>BENCH ONLY (bench/grazefade): fine relief fades by its footprint across a slanted view ("-grazefade n":
+        /// 0 off, 1 the square root of the stretch, 2 the whole stretch along the slant).</summary>
+        static readonly float GrazeFade = Number("-grazefade", 0f);
+        static readonly int GrazeId = Shader.PropertyToID("_PunchyTerrainGraze");
         static SteepRockCost instance;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -38,6 +42,7 @@ namespace Punchy.Rendering
             var preset = GraphicsSettings.Preset;
             var plain = HighOnly && (preset == GraphicsPreset.Low || preset == GraphicsPreset.Medium);
             Shader.SetGlobalVector(CostId, new Vector4(plain ? 1f : 0f, OneOctave ? 1f : 0f, SlabPixels, 0f));
+            Shader.SetGlobalFloat(GrazeId, GrazeFade);
         }
 
         void OnDestroy()
